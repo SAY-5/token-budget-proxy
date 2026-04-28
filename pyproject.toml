@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=42", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "token-budget-proxy"
+version = "1.0.0"
+description = "Local proxy server that enforces token budgets on OpenAI-compatible API calls to prevent cost overruns"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Jishanahmed AR Shaikh", email = "jishanahmedshaikh@gmail.com" }]
+keywords = ["openai", "proxy", "token", "budget", "cost", "llm", "api"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Internet :: Proxy Servers",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+requires-python = ">=3.8"
+dependencies = []
+
+[project.scripts]
+tokenproxy = "tokenproxy.cli:main"
+
+[project.urls]
+Homepage  = "https://github.com/jishanahmed-shaikh/token-budget-proxy"
+Issues    = "https://github.com/jishanahmed-shaikh/token-budget-proxy/issues"
+Changelog = "https://github.com/jishanahmed-shaikh/token-budget-proxy/blob/master/CHANGELOG.md"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts   = "-v --tb=short"
