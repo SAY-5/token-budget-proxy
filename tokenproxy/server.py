@@ -49,8 +49,29 @@ class _ProxyHandler(BaseHTTPRequestHandler):
         self._handle_request("POST")
 
     def do_GET(self) -> None:
-        # Pass GET requests (e.g. /v1/models) straight through
+        # Local proxy endpoints — handled here, never forwarded.
+        # See https://github.com/jishanahmed-shaikh/token-budget-proxy/issues/1.
+        if self.path == "/stats":
+            self._send_stats()
+            return
+        # Pass everything else (e.g. /v1/models) straight through.
         self._forward_raw(b"", "GET")
+
+    def _send_stats(self) -> None:
+        """Return live :class:`BudgetTracker.stats()` output as JSON.
+
+        Matches the response shape documented in the repo's
+        ``BudgetTracker.stats`` docstring — no field reshaping happens
+        here so a future stats addition flows through automatically.
+        """
+        body = json.dumps(self.tracker.stats()).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        if self.verbose:
+            _log("INFO", "GET /stats")
 
     def _handle_request(self, method: str) -> None:
         length = int(self.headers.get("Content-Length", 0))
