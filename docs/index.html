@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>token-budget-proxy — Never get a surprise API bill again</title>
+  <meta name="description" content="Local proxy that enforces token budgets on OpenAI-compatible API calls. No SDK changes needed."/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0a0a0f;--surface:#111118;--surface2:#1a1a24;
+      --border:#2a2a3a;--text:#f0f0f8;--muted:#8888aa;
+      --accent:#f59e0b;--green:#4ade80;--red:#f87171;
+      --mono:'JetBrains Mono',monospace;--radius:10px
+    }
+    body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+    nav{border-bottom:1px solid var(--border);padding:0 2rem;height:58px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:rgba(10,10,15,.9);backdrop-filter:blur(12px);z-index:10}
+    .nav-brand{font-family:var(--mono);font-size:.9rem;color:var(--accent)}
+    .nav-links{display:flex;gap:1.75rem;font-size:.82rem}
+    .nav-links a{color:var(--muted);text-decoration:none;transition:color .15s}.nav-links a:hover{color:var(--text)}
+    .nav-cta{padding:.4rem 1rem;background:var(--accent);color:#000;border-radius:6px;font-size:.8rem;font-weight:600;text-decoration:none}.nav-cta:hover{opacity:.85}
+    .hero{max-width:820px;margin:0 auto;padding:5rem 2rem 3rem;text-align:center}
+    .hero-tag{display:inline-block;padding:.25rem .75rem;background:rgba(245,158,11,.1);color:var(--accent);border-radius:999px;font-size:.72rem;font-weight:500;margin-bottom:1.5rem;border:1px solid rgba(245,158,11,.3)}
+    .hero h1{font-size:clamp(2rem,5vw,2.8rem);font-weight:700;letter-spacing:-.03em;line-height:1.15;margin-bottom:1rem}
+    .hero h1 em{font-style:normal;color:var(--accent)}
+    .hero p{color:var(--muted);font-size:1rem;max-width:500px;margin:0 auto 2rem;font-weight:300}
+    .hero-actions{display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap;margin-bottom:3rem}
+    .btn{padding:.6rem 1.25rem;border-radius:8px;font-size:.875rem;font-weight:500;text-decoration:none;transition:all .15s;display:inline-block}
+    .btn-primary{background:var(--accent);color:#000;font-weight:600}.btn-primary:hover{opacity:.85}
+    .btn-ghost{border:1px solid var(--border);color:var(--text)}.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+    .install-box{max-width:460px;margin:0 auto 4rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+    .install-top{padding:.4rem 1rem;background:var(--surface2);border-bottom:1px solid var(--border);font-size:.7rem;color:var(--muted);font-family:var(--mono);display:flex;justify-content:space-between;align-items:center}
+    .copy-btn{background:none;border:none;cursor:pointer;color:var(--muted);font-size:.7rem;padding:.15rem .5rem;border-radius:4px;font-family:'Inter',sans-serif;transition:background .15s}.copy-btn:hover{background:var(--border)}
+    .install-cmd{padding:.9rem 1rem;font-family:var(--mono);font-size:.85rem}
+    .install-cmd .dollar{color:var(--accent)}
+    .section{max-width:900px;margin:0 auto;padding:0 2rem 5rem}
+    .section-eyebrow{font-size:.7rem;text-transform:uppercase;letter-spacing:.12em;color:var(--accent);margin-bottom:.6rem;font-family:var(--mono)}
+    .section h2{font-size:1.5rem;font-weight:700;letter-spacing:-.02em;margin-bottom:.6rem}
+    .section-sub{color:var(--muted);font-size:.9rem;margin-bottom:2rem;font-weight:300}
+    .terminal{background:#060610;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+    .term-bar{background:var(--surface2);padding:.55rem 1rem;display:flex;gap:.4rem;align-items:center;border-bottom:1px solid var(--border)}
+    .tdot{width:10px;height:10px;border-radius:50%}
+    .term-body{padding:1.25rem 1.5rem;font-family:var(--mono);font-size:.75rem;line-height:2;color:#8888aa;white-space:pre}
+    .tg{color:#4ade80}.ty{color:#fbbf24}.tr{color:#f87171}.ta{color:#f59e0b}.td{color:#475569}
+    .modes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-top:1.5rem}
+    .mode-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.1rem 1.25rem}
+    .mode-flag{font-family:var(--mono);font-size:.72rem;color:var(--accent);margin-bottom:.4rem}
+    .mode-title{font-weight:600;font-size:.88rem;margin-bottom:.25rem}
+    .mode-desc{font-size:.75rem;color:var(--muted)}
+    .compat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem;margin-top:1.5rem}
+    .compat-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.9rem 1rem;font-size:.8rem}
+    .compat-name{font-weight:600;margin-bottom:.2rem}
+    .compat-url{font-family:var(--mono);font-size:.68rem;color:var(--muted)}
+    .divider{border:none;border-top:1px solid var(--border);margin:0}
+    footer{border-top:1px solid var(--border);padding:2.5rem 2rem;text-align:center;font-size:.78rem;color:var(--muted)}
+    footer a{color:var(--muted);text-decoration:none}.footer a:hover{color:var(--text)}
+    .footer-links{display:flex;gap:1.5rem;justify-content:center;margin-top:.75rem;flex-wrap:wrap}
+  </style>
+</head>
+<body>
+  <nav>
+    <span class="nav-brand">token-budget-proxy</span>
+    <div class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="#demo">Demo</a>
+      <a href="#compat">Compatible APIs</a>
+      <a href="https://github.com/jishanahmed-shaikh/token-budget-proxy" target="_blank">GitHub</a>
+    </div>
+    <a class="nav-cta" href="https://github.com/jishanahmed-shaikh/token-budget-proxy" target="_blank">View on GitHub</a>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-tag">LLM Cost Control</div>
+    <h1>Never get a <em>surprise</em><br>API bill again</h1>
+    <p>A local proxy that enforces token budgets on every OpenAI-compatible API call. No SDK changes. No code changes. One command.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="https://github.com/jishanahmed-shaikh/token-budget-proxy" target="_blank">View on GitHub</a>
+      <a class="btn btn-ghost" href="#demo">See it in action</a>
+    </div>
+    <div class="install-box">
+      <div class="install-top"><span>terminal</span><button class="copy-btn" onclick="copyInstall()">copy</button></div>
+      <div class="install-cmd"><span class="dollar">$</span> pip install token-budget-proxy</div>
+    </div>
+  </section>
+
+  <hr class="divider"/>
+
+  <section class="section" id="how" style="padding-top:4rem">
+    <div class="section-eyebrow">Architecture</div>
+    <h2>One proxy, zero code changes</h2>
+    <p class="section-sub">The proxy sits between your application and the real API. Your code doesn't need to change at all.</p>
+    <div class="terminal">
+      <div class="term-bar">
+        <div class="tdot" style="background:#f85149"></div>
+        <div class="tdot" style="background:#e3b341"></div>
+        <div class="tdot" style="background:#3fb950"></div>
+      </div>
+      <div class="term-body">  Your code
+      <span class="td">↓</span>
+  http://localhost:8080  <span class="td">(token-budget-proxy)</span>
+      <span class="td">↓  counts tokens, checks budget</span>
+      <span class="tg">↓  allowed</span>  <span class="td">or</span>  <span class="tr">↓  blocked (HTTP 429)</span>
+  api.openai.com  <span class="td">(or any compatible API)</span></div>
+    </div>
+  </section>
+
+  <hr class="divider"/>
+
+  <section class="section" id="demo" style="padding-top:4rem">
+    <div class="section-eyebrow">Live output</div>
+    <h2>What you see in the terminal</h2>
+    <p class="section-sub">Every request is logged with token counts. Blocked requests show exactly why they were stopped.</p>
+    <div class="terminal">
+      <div class="term-bar">
+        <div class="tdot" style="background:#f85149"></div>
+        <div class="tdot" style="background:#e3b341"></div>
+        <div class="tdot" style="background:#3fb950"></div>
+        <span style="margin-left:.75rem;font-family:var(--mono);font-size:.68rem;color:var(--muted)">tokenproxy start --max-tokens-per-request 4096 --max-tokens-per-minute 20000</span>
+      </div>
+      <div class="term-body">  <span class="tg">[INFO]</span>  Token-budget proxy listening on http://127.0.0.1:8080
+  <span class="tg">[INFO]</span>  Upstream: https://api.openai.com/v1
+  <span class="tg">[INFO]</span>  Per-request limit: 4096 tokens
+  <span class="tg">[INFO]</span>  Per-minute limit:  20000 tokens
+
+  <span class="tg">[INFO]</span>  POST /v1/chat/completions — prompt=312t max_out=512t
+  <span class="tg">[INFO]</span>  POST /v1/chat/completions — prompt=891t max_out=1024t
+  <span class="tr">[BLOCK]</span> /v1/chat/completions — Request would use 5200 tokens,
+          exceeding per-request limit of 4096.
+  <span class="ty">[WARN]</span>  Rate limit: 18400 tokens used in the last 60s,
+          adding 2100 would exceed 20000/min.</div>
+    </div>
+  </section>
+
+  <hr class="divider"/>
+
+  <section class="section" style="padding-top:4rem">
+    <div class="section-eyebrow">Budget modes</div>
+    <h2>Three ways to control costs</h2>
+    <p class="section-sub">Use one or combine all three. The strictest matching limit wins.</p>
+    <div class="modes-grid">
+      <div class="mode-card">
+        <div class="mode-flag">--max-tokens-per-request</div>
+        <div class="mode-title">Per-request limit</div>
+        <div class="mode-desc">Blocks any single call that would exceed N tokens. Catches runaway prompts immediately.</div>
+      </div>
+      <div class="mode-card">
+        <div class="mode-flag">--max-tokens-per-minute</div>
+        <div class="mode-title">Rate limiting</div>
+        <div class="mode-desc">Rolling 60-second window. Prevents burst usage from loops or retries.</div>
+      </div>
+      <div class="mode-card">
+        <div class="mode-flag">--max-tokens-total</div>
+        <div class="mode-title">Session budget</div>
+        <div class="mode-desc">Hard cap for the entire proxy session. Set it to your daily budget and forget about it.</div>
+      </div>
+      <div class="mode-card">
+        <div class="mode-flag">--warn-only</div>
+        <div class="mode-title">Warn-only mode</div>
+        <div class="mode-desc">Logs violations but forwards requests anyway. Useful for auditing without blocking.</div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider"/>
+
+  <section class="section" id="compat" style="padding-top:4rem">
+    <div class="section-eyebrow">Compatible APIs</div>
+    <h2>Works with any OpenAI-compatible API</h2>
+    <p class="section-sub">Just change the <code style="font-family:var(--mono);font-size:.85em;color:var(--accent)">--upstream</code> flag.</p>
+    <div class="compat-grid">
+      <div class="compat-card"><div class="compat-name">OpenAI</div><div class="compat-url">api.openai.com/v1</div></div>
+      <div class="compat-card"><div class="compat-name">Groq</div><div class="compat-url">api.groq.com/openai/v1</div></div>
+      <div class="compat-card"><div class="compat-name">Together AI</div><div class="compat-url">api.together.xyz/v1</div></div>
+      <div class="compat-card"><div class="compat-name">Ollama</div><div class="compat-url">localhost:11434/v1</div></div>
+      <div class="compat-card"><div class="compat-name">LM Studio</div><div class="compat-url">localhost:1234/v1</div></div>
+      <div class="compat-card"><div class="compat-name">Any compatible</div><div class="compat-url">your URL here</div></div>
+    </div>
+  </section>
+
+  <hr class="divider"/>
+
+  <footer>
+    <p>Built by <a href="https://github.com/jishanahmed-shaikh" target="_blank">Jishanahmed AR Shaikh</a></p>
+    <div class="footer-links">
+      <a href="https://github.com/jishanahmed-shaikh/token-budget-proxy" target="_blank">GitHub</a>
+      <a href="https://github.com/jishanahmed-shaikh/token-budget-proxy/issues" target="_blank">Issues</a>
+      <a href="https://github.com/jishanahmed-shaikh/token-budget-proxy/blob/master/CONTRIBUTING.md" target="_blank">Contributing</a>
+    </div>
+    <p style="margin-top:.75rem;font-size:.72rem">MIT License</p>
+  </footer>
+
+  <script>
+    function copyInstall(){
+      navigator.clipboard.writeText('pip install token-budget-proxy');
+      var b = document.querySelector('.copy-btn');
+      b.textContent = 'copied!';
+      setTimeout(() => b.textContent = 'copy', 2000);
+    }
+  </script>
+</body>
+</html>
